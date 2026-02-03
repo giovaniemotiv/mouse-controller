@@ -84,13 +84,14 @@ class CSVLogger:
             self.file = None
 
 class NeuroGamingClient:
-    def __init__(self, client_id: str, client_secret: str, allow_mouse: bool = False, fix_indices: bool = False, debug: bool = False):
+    def __init__(self, client_id: str, client_secret: str, allow_mouse: bool = False, fix_indices: bool = False, debug: bool = False, save_logs: bool = False):
         self.c = Cortex(client_id, client_secret, debug_mode=debug)
         self.program = ProgramSimulator()
         self.os_mouse = OSMouseAdapter(allow_system_mouse=allow_mouse)
         self.fix_indices = fix_indices
         self.debug = debug
-        self.logger = CSVLogger()
+        self.save_logs = save_logs
+        self.logger = CSVLogger() if save_logs else None
         self.running = True
 
         # Bind events
@@ -120,7 +121,8 @@ class NeuroGamingClient:
                 pass
         time.sleep(1)
         self.c.close()
-        self.logger.close()
+        if self.logger:
+            self.logger.close()
 
     def on_create_session_done(self, *args, **kwargs):
         # Subscribe to motion and mental command streams
@@ -138,7 +140,8 @@ class NeuroGamingClient:
         if stream_name in ['mot', 'com'] and labels:
             # Prepend Timestamp to match C# behavior
             header = ["Timestamp"] + labels
-            self.logger.log([], header)
+            if self.logger:
+                self.logger.log([], header)
 
     def on_new_mot_data(self, *args, **kwargs):
         data = kwargs.get('data') or {}
@@ -147,8 +150,9 @@ class NeuroGamingClient:
         
         # Log data
         # C# logs: timestamp + elements of mot
-        log_entry = [timestamp] + mot
-        self.logger.log([], log_entry)
+        if self.logger:
+            log_entry = [timestamp] + mot
+            self.logger.log([], log_entry)
 
         # Heuristic: find a consecutive quartet in `mot` that looks like a quaternion (norm ~= 1)
         w = x = y = z = None
@@ -215,7 +219,8 @@ class NeuroGamingClient:
 
         # Log data
         log_entry = [timestamp, action, power]
-        self.logger.log([], log_entry)
+        if self.logger:
+            self.logger.log([], log_entry)
 
         mental = [timestamp, action, power]
         act, should = self.program.receive_mental(mental)
@@ -235,7 +240,8 @@ class NeuroGamingClient:
         self.program.quaternion_processor.calibrate(1.0, 0.0, 0.0, 0.0)
 
         # Write dummy headers
-        self.logger.log([], ["Timestamp", "DummyHeader1", "DummyHeader2"])
+        if self.logger:
+            self.logger.log([], ["Timestamp", "DummyHeader1", "DummyHeader2"])
 
         # Sample quaternion: 90° pitch down -> (0.7071, 0.7071, 0, 0)
         mot = [0.7071, 0.7071, 0.0, 0.0]
@@ -250,7 +256,8 @@ class NeuroGamingClient:
             if not self.running: break
             
             # Log simulated data
-            self.logger.log([], [time.time()] + mot)
+            if self.logger:
+                self.logger.log([], [time.time()] + mot)
             
             dx, dy = self.program.receive_motion(motion)
             print(f"Simulated iteration {i}: dx={dx}, dy={dy}")
@@ -260,7 +267,8 @@ class NeuroGamingClient:
         print("Simulating mental command...")
         mental = [0, 'push', 0.8]
         # Log simulated mental
-        self.logger.log([], [time.time(), 'push', 0.8])
+        if self.logger:
+            self.logger.log([], [time.time(), 'push', 0.8])
         
         act, should = self.program.receive_mental(mental)
         print(f"Simulated mental command -> action={act}, should_execute={should}")
@@ -282,6 +290,9 @@ USER_ALLOW_MOUSE = True
 
 # Override default sensitivity (Default: 0.24). Set to None to use default.
 USER_SENSITIVITY = None
+
+# Set to True to enable saving data to CSV
+USER_SAVE_LOGS = False
 # --------------------------
 
 def main():
@@ -301,6 +312,7 @@ def main():
     p.add_argument('--sensitivity', type=float, default=USER_SENSITIVITY, help='Override current sensitivity (float)')
     p.add_argument('--simulate', action='store_true', help='Run local simulation instead of connecting to Cortex')
     p.add_argument('--debug', action='store_true', help='Enable debug output from Cortex client')
+    p.add_argument('--save-logs', action='store_true', help='Enable CSV logging')
 
     args = p.parse_args()
 
@@ -308,12 +320,13 @@ def main():
     # Note: This means if Variable is True, you cannot disable it via CLI flag easily without a --no-mouse flag.
     # Assuming "Simplification" implies relying on the variable mainly.
     final_allow_mouse = args.allow_mouse or USER_ALLOW_MOUSE
+    final_save_logs = args.save_logs or USER_SAVE_LOGS
 
     # If the user requested simulation mode, avoid requiring a real Cortex client ID/secret
     if args.simulate:
-        client = NeuroGamingClient('SIM', 'SIM', allow_mouse=final_allow_mouse, fix_indices=args.fix_indices, debug=args.debug)
+        client = NeuroGamingClient('SIM', 'SIM', allow_mouse=final_allow_mouse, fix_indices=args.fix_indices, debug=args.debug, save_logs=final_save_logs)
     else:
-        client = NeuroGamingClient(args.client_id, args.client_secret, allow_mouse=final_allow_mouse, fix_indices=args.fix_indices, debug=args.debug)
+        client = NeuroGamingClient(args.client_id, args.client_secret, allow_mouse=final_allow_mouse, fix_indices=args.fix_indices, debug=args.debug, save_logs=final_save_logs)
 
     # Apply overrides to processor settings if provided
     qp = client.program.quaternion_processor

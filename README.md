@@ -1,40 +1,73 @@
-# Mouse Controller
+# Mouse Controller & Visualizer
 
-A Python application that enables hands-free mouse control using the Emotiv Cortex API. This application translates head motion into cursor movements and mental commands into clicks.
+A NeuroGaming application suite that translates head motion into cursor movements using the Emotiv Cortex API. This project includes both a direct OS mouse controller and a WebSocket-based streaming system for web visualization.
 
-## Platform Support
+## 🚀 Features
 
--   **Windows**: Full support (Mouse control + Keyboard hotkeys).
--   **macOS / Linux**: Support for Mouse control. (Keyboard hotkeys like 'Calibration' are currently Windows-only).
+-   **Head Tracking**: Translates headset gyroscope/quaternion data into smooth mouse cursor movement.
+-   **Mental Commands**: Maps mental commands (e.g., "Push") to mouse clicks.
+-   **WebSocket Streaming**: Broadcasts cursor position to a web client for visualization.
+-   **Cross-Platform**: Supports Windows, macOS, and Linux.
 
-## Prerequisites
+## 🛠 Prerequisites
 
--   Python 3.8 or higher.
--   An Emotiv Headset and Cortex App credentials.
+-   **Python 3.8+**
+-   **Emotiv Headset** (Insight, EPOC+, etc.)
+-   **Cortex App** installed and running (for real device connection).
+-   **Emotiv Credentials** (Client ID and Client Secret).
 
-## Setup
-
-### 1. Install Dependencies
+## 📦 Installation
 
 It is recommended to use a virtual environment.
 
-**Windows:**
-```bash
-python -m venv venv
-venv\Scripts\activate
-pip install -r requirements.txt
-```
-
-**macOS / Linux:**
+### macOS / Linux
 ```bash
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 2. Configuration
+### Windows
+```bash
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+```
 
-Open `mouse_controller.py` and modify the **USER CONFIGURATION** section at the top to valid credentials:
+## 🎮 Usage
+
+### 1. Mouse Transmitter (WebSocket Server)
+
+This is the core component that connects to the headset and streams the calculated cursor position.
+
+**Run with Real Headset (Default):**
+Ensure your Cortex App is running and headset is connected.
+```bash
+python mouse_transmitter.py
+```
+
+**Run in Simulation Mode:**
+Test the system without a headset (generates simulated movement patterns).
+```bash
+python mouse_transmitter.py --simulate
+```
+
+### 2. Web Visualizer (Client)
+
+A real-time visualizer that displays the cursor movement in your browser.
+
+1.  Start the **Mouse Transmitter** first.
+2.  Open the `web_visualizer/index.html` file in your web browser.
+    *   **macOS**: `open web_visualizer/index.html`
+    *   **Windows**: Double-click the file or `start web_visualizer/index.html`
+
+The blue circle will verify the connection and begin moving based on your head tracking data.
+
+## ⚙️ Configuration
+
+To use a real headset, you must configure your Emotiv credentials.
+
+Open `mouse_controller.py` and update the **USER CONFIGURATION** section:
 
 ```python
 # mouse_controller.py
@@ -44,54 +77,21 @@ USER_CLIENT_SECRET = "YOUR_CLIENT_SECRET"
 USER_ALLOW_MOUSE = True
 ```
 
-Alternatively, you can pass these as arguments when running the script.
+Alternatively, you can pass these as command-line arguments.
 
-## Running the Application
+## 📁 Project Structure
 
-### Windows
-
-Run the script directly with Python:
-
-```bash
-python mouse_controller.py
-```
-
-To run in simulation mode (no headset required):
-```bash
-python mouse_controller.py --simulate
-```
-
-### macOS / Linux
-
-You can use the provided helper script:
-
-```bash
-./run.sh
-```
-
-Or run directly with Python:
-
-```bash
-python3 mouse_controller.py
-```
-
-## Controls
-
-> **Note:** Keyboard controls currently require the active terminal window on Windows.
-
--   **C**: Calibrate headset (hold head still and neutral).
--   **R**: Reset calibration.
--   **+ / -**: Adjust sensitivity.
--   **Esc**: Exit application.
-
-## Troubleshooting
-
--   **Dependency Errors**: Ensure you are running `pip install` in an environment where your Python version matches the project requirements. The `requirements.txt` is configured to handle OS-specific dependencies automatically.
--   **Connection Issues**: Ensure the Emotiv App is open and the headset is connected.
--   **Keyboard Controls**: If running on Linux/macOS, keyboard hotkeys are disabled. You must stop the program using `Ctrl+C` in the terminal.
-
-## Files structure
-
--   `mouse_controller.py`: Main application script.
+-   `mouse_transmitter.py`: **(New)** WebSocket server that streams head-tracking coordinates.
+-   `web_visualizer/`: **(New)** Web client for visualization.
+    -   `index.html`: Entry point.
+    -   `script.js`: WebSocket logic.
+    -   `style.css`: Visual styling.
+-   `mouse_controller.py`: Legacy script for direct OS mouse control.
 -   `cortex.py`: Cortex API wrapper.
--   `neurogaming/`: Logic package for signal processing and mouse control.
+-   `neurogaming/`: Core logic for signal processing and movement calculation.
+
+## 🔧 Troubleshooting
+
+-   **Address already in use**: If the server fails to start, ensure no other instance is running on port `8765`.
+-   **Chrome not found**: The visualizer is a static HTML file; it works in any modern browser (Safari, Firefox, Edge, Chrome).
+-   **Dependencies**: Ensure `websockets` is installed (`pip install websockets`).
