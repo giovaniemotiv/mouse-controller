@@ -1,0 +1,39 @@
+{
+    "client_id": "1SaQnEGzTJ6gZRVEv4a3fX6oRzaf5LiYzLCBKuWM",
+    "client_secret": "EqpgzyCIYDBZJbeNgl7eBXAaBRoTggSUQ2yVNox7YKqy3g8bWa7FZ2CanxF41Q9FnhQdjkkRt6P3ghMfGRVqyvMofJZd7CkVQA784FH2n9l66LwgaEby2tScx88hassB",
+    "device_id": "",
+    "profile_name": "giovani",
+    "allow_mouse": true,
+    "simulate": false,
+    "save_logs": false,
+    "fix_indices": false,
+    "sensitivity": 0.07,
+    "deadzone": 0.011,
+    "smoothing_window": 1,
+    "mental_mappings": [
+        {
+            "command": "push",
+            "action": "LeftAutoRelease",
+            "threshold": 0.52,
+            "auto_release": 6.0
+        },
+        {
+            "command": "lift",
+            "action": "None",
+            "threshold": 0.78,
+            "auto_release": 0.0
+        },
+        {
+            "command": "drop",
+            "action": "None",
+            "threshold": 0.39,
+            "auto_release": 0.0
+        },
+        {
+            "command": "click",
+            "action": "None",
+            "threshold": 0.25,
+            "auto_release": 0.0
+        }
+    ]
+}

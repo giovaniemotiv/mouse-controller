@@ -1,31 +1,27 @@
 class MentalCommandProcessor:
-    def __init__(self):
-        self.push_threshold: float = 0.5
-        self.lift_threshold: float = 0.3
+    def __init__(self, mappings=None):
+        # mappings format is now a list: [{"command": "push", "action": "LeftPress", "threshold": 0.5, "auto_release": 0}]
+        if mappings is None:
+            self.mappings = [
+                {"command": "push", "action": "LeftPress", "threshold": 0.5, "auto_release": 0},
+                {"command": "lift", "action": "RightPress", "threshold": 0.5, "auto_release": 0},
+                {"command": "drop", "action": "LeftRelease", "threshold": 0.3, "auto_release": 0},
+                {"command": "pull", "action": "RightRelease", "threshold": 0.3, "auto_release": 0}
+            ]
+        else:
+            self.mappings = mappings
 
     def process_command(self, command: str, force: float):
         cmd = command.lower()
-        if cmd in ("push", "lift"):
-            if force >= self.push_threshold:
-                return "MouseDown", True
-            return "None", False
-
-        if cmd in ("drop", "pull"):
-            if force >= self.lift_threshold:
-                return "MouseUp", True
-            return "None", False
-
-        if cmd == "click":
-            if force >= self.push_threshold:
-                return "Click", True
-            return "None", False
-
-        return "None", False
+        for mapping in self.mappings:
+            if mapping.get("command", "").lower() == cmd:
+                if force >= mapping.get("threshold", 0.5):
+                    return mapping.get("action", "None"), mapping.get("auto_release", 0.0), True
+        return "None", 0.0, False
 
     def is_above_threshold(self, command: str, force: float) -> bool:
         cmd = command.lower()
-        if cmd in ("push", "lift", "click"):
-            return force >= self.push_threshold
-        if cmd in ("drop", "pull"):
-            return force >= self.lift_threshold
+        for mapping in self.mappings:
+            if mapping.get("command", "").lower() == cmd:
+                return force >= mapping.get("threshold", 0.5)
         return False

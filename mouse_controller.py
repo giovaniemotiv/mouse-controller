@@ -84,9 +84,9 @@ class CSVLogger:
             self.file = None
 
 class NeuroGamingClient:
-    def __init__(self, client_id: str, client_secret: str, allow_mouse: bool = False, fix_indices: bool = False, debug: bool = False, save_logs: bool = False):
+    def __init__(self, client_id: str, client_secret: str, allow_mouse: bool = False, fix_indices: bool = False, debug: bool = False, save_logs: bool = False, mental_mappings: dict = None):
         self.c = Cortex(client_id, client_secret, debug_mode=debug)
-        self.program = ProgramSimulator()
+        self.program = ProgramSimulator(mental_mappings=mental_mappings)
         self.os_mouse = OSMouseAdapter(allow_system_mouse=allow_mouse)
         self.fix_indices = fix_indices
         self.debug = debug
@@ -126,7 +126,7 @@ class NeuroGamingClient:
 
     def on_create_session_done(self, *args, **kwargs):
         # Subscribe to motion and mental command streams
-        print("Session created, subscribing to 'mot' and 'com' streams...")
+        print("Session created, subscribing to 'mot' and 'com' streams...", flush=True)
         self.c.sub_request(['mot', 'com'])
 
     def on_new_data_labels(self, *args, **kwargs):
@@ -223,14 +223,14 @@ class NeuroGamingClient:
             self.logger.log([], log_entry)
 
         mental = [timestamp, action, power]
-        act, should = self.program.receive_mental(mental)
-        if should:
-            print(f"Executing mental action: {act}")
-            self.os_mouse.click(act)
+        act, auto_release_time, should_execute = self.program.receive_mental(mental)
+        if should_execute:
+            print(f"Executing mental action: {act}", flush=True)
+            self.os_mouse.click(act, auto_release_time)
 
     def on_inform_error(self, *args, **kwargs):
         error_data = kwargs.get('error_data')
-        print(f"Cortex error: {error_data}")
+        print(f"Cortex error: {error_data}", flush=True)
 
     # Simulation helpers
     def simulate(self):
@@ -280,26 +280,16 @@ class NeuroGamingClient:
             time.sleep(0.1)
 
 
-# --- USER CONFIGURATION ---
-# Fill in your Emotiv credentials here to avoid passing them as arguments
-USER_CLIENT_ID = "h2x923eQzwLMqavnr4gY5v5t7EbzswrIj3FBHzGb"
-USER_CLIENT_SECRET = "sci57JrnsiYTtMzNHPxrYMvxfFJfAL4QmGey7zKa6RezeHtqsiPxoxxgI8Dd7OWHo9EafTQwTBaHjPs7ZSlscB5xg0V9frptK0dMtz1uwgLG6kx2UEogGX844k6aZBNJ"
+from config_manager import ConfigManager
 
-# Set to True to enable OS mouse control by default
-USER_ALLOW_MOUSE = True 
-
-# Override default sensitivity (Default: 0.24). Set to None to use default.
-USER_SENSITIVITY = None
-
-# Set to True to enable saving data to CSV
-USER_SAVE_LOGS = False
-# --------------------------
+# Load configuration once at module level (or inside main)
+app_config = ConfigManager.load_config()
 
 def main():
     p = argparse.ArgumentParser()
-    # Priority: 1. Command Line Arg, 2. User Variable, 3. Env Var, 4. Empty
-    default_id = USER_CLIENT_ID if USER_CLIENT_ID else os.environ.get('CORTEX_CLIENT_ID', '')
-    default_secret = USER_CLIENT_SECRET if USER_CLIENT_SECRET else os.environ.get('CORTEX_CLIENT_SECRET', '')
+    # Priority: 1. Command Line Arg, 2. Config File, 3. Env Var, 4. Empty
+    default_id = app_config.get("client_id") if app_config.get("client_id") else os.environ.get('CORTEX_CLIENT_ID', '')
+    default_secret = app_config.get("client_secret") if app_config.get("client_secret") else os.environ.get('CORTEX_CLIENT_SECRET', '')
     
     p.add_argument('--client-id', default=default_id, help='Cortex app client id')
     p.add_argument('--client-secret', default=default_secret, help='Cortex app client secret')
@@ -307,9 +297,9 @@ def main():
     # helper for boolean default
     p.add_argument('--allow-mouse', action='store_true', help='Allow real OS mouse movement')
     p.add_argument('--fix-indices', action='store_true', help='Use corrected mapping for motion indices')
-    p.add_argument('--deadzone', type=float, default=None, help='Override movement deadzone (float)')
-    p.add_argument('--smoothing-window', type=int, default=None, help='Override smoothing window (int)')
-    p.add_argument('--sensitivity', type=float, default=USER_SENSITIVITY, help='Override current sensitivity (float)')
+    p.add_argument('--deadzone', type=float, default=app_config.get("deadzone"), help='Override movement deadzone (float)')
+    p.add_argument('--smoothing-window', type=int, default=app_config.get("smoothing_window"), help='Override smoothing window (int)')
+    p.add_argument('--sensitivity', type=float, default=app_config.get("sensitivity"), help='Override current sensitivity (float)')
     p.add_argument('--simulate', action='store_true', help='Run local simulation instead of connecting to Cortex')
     p.add_argument('--debug', action='store_true', help='Enable debug output from Cortex client')
     p.add_argument('--save-logs', action='store_true', help='Enable CSV logging')
@@ -317,16 +307,25 @@ def main():
     args = p.parse_args()
 
     # Determine final allow_mouse state: True if Arg flag set OR Config Variable set
-    # Note: This means if Variable is True, you cannot disable it via CLI flag easily without a --no-mouse flag.
-    # Assuming "Simplification" implies relying on the variable mainly.
-    final_allow_mouse = args.allow_mouse or USER_ALLOW_MOUSE
-    final_save_logs = args.save_logs or USER_SAVE_LOGS
+    final_allow_mouse = args.allow_mouse or app_config.get("allow_mouse", False)
+    final_save_logs = args.save_logs or app_config.get("save_logs", False)
+    final_fix_indices = args.fix_indices or app_config.get("fix_indices", False)
+    final_simulate = args.simulate or app_config.get("simulate", False)
 
+    client_id = args.client_id
+    client_secret = args.client_secret
+    
     # If the user requested simulation mode, avoid requiring a real Cortex client ID/secret
-    if args.simulate:
-        client = NeuroGamingClient('SIM', 'SIM', allow_mouse=final_allow_mouse, fix_indices=args.fix_indices, debug=args.debug, save_logs=final_save_logs)
+    if final_simulate:
+        client = NeuroGamingClient('SIM', 'SIM', allow_mouse=final_allow_mouse, fix_indices=final_fix_indices, debug=args.debug, save_logs=final_save_logs, mental_mappings=app_config.get("mental_mappings"))
     else:
-        client = NeuroGamingClient(args.client_id, args.client_secret, allow_mouse=final_allow_mouse, fix_indices=args.fix_indices, debug=args.debug, save_logs=final_save_logs)
+        if not client_id or not client_secret or client_id == "YOUR_CLIENT_ID":
+            print("WARNING: Valid Cortex Client ID and Secret are required to connect.", flush=True)
+            print("Please configure them in the UI (or config.json).", flush=True)
+            # We don't exit here immediately, maybe they want to see the UI or simulate later?
+            # Actually, without credentials this will crash. Let's let Cortex raise auth error.
+        
+        client = NeuroGamingClient(client_id, client_secret, allow_mouse=final_allow_mouse, fix_indices=final_fix_indices, debug=args.debug, save_logs=final_save_logs, mental_mappings=app_config.get("mental_mappings"))
 
     # Apply overrides to processor settings if provided
     qp = client.program.quaternion_processor
@@ -345,8 +344,8 @@ def main():
         if client.debug:
             print(f"[DEBUG] Overriding current_sensitivity -> {args.sensitivity}")
 
-    # Start client in a separate thread so we can handle keyboard input in main thread
-    client_thread = threading.Thread(target=lambda: client.simulate() if args.simulate else client.start())
+    # Start client in a separate thread 
+    client_thread = threading.Thread(target=lambda: client.simulate() if final_simulate else client.start(headset_id=app_config.get("device_id",""), profile_name=app_config.get("profile_name","")))
     client_thread.daemon = True
     client_thread.start()
 

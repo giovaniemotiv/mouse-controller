@@ -10,9 +10,9 @@ class ProgramSimulator:
     w = motion[3], x = motion[4], y = motion[5], z = motion[6]
     """
 
-    def __init__(self):
+    def __init__(self, mental_mappings=None):
         self.quaternion_processor = QuaternionProcessor()
-        self.mental_processor = MentalCommandProcessor()
+        self.mental_processor = MentalCommandProcessor(mappings=mental_mappings)
 
         self.calibration_in_progress = False
         self.calibration_samples = 0
@@ -54,7 +54,7 @@ class ProgramSimulator:
     def receive_mental(self, mental: List[Any]):
         # Expected structure: [timestamp?, command, force]
         if len(mental) < 3:
-            return "None", False
+            return "None", 0.0, False
         command = str(mental[1])
         try:
             force = float(mental[2])

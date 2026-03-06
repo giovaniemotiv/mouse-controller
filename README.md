@@ -1,11 +1,12 @@
 # Mouse Controller & Visualizer
 
-A NeuroGaming application suite that translates head motion into cursor movements using the Emotiv Cortex API. This project includes both a direct OS mouse controller and a WebSocket-based streaming system for web visualization.
+A NeuroGaming application suite that translates head motion into cursor movements using the Emotiv Cortex API. This project includes a PyQt6 Configuration UI, a direct OS mouse controller, and a WebSocket-based streaming system for web visualization.
 
 ## 🚀 Features
 
+-   **Configuration UI**: A full desktop UI to configure credentials, sensitivity, deadzones, and mental command mappings. Settings are persistently saved to `config.json`.
 -   **Head Tracking**: Translates headset gyroscope/quaternion data into smooth mouse cursor movement.
--   **Mental Commands**: Maps mental commands (e.g., "Push") to mouse clicks.
+-   **Granular Mental Commands**: Maps mental commands (e.g., "Push") to specific mouse actions (`LeftPress`, `RightRelease`, `LeftAutoRelease`).
 -   **WebSocket Streaming**: Broadcasts cursor position to a web client for visualization.
 -   **Cross-Platform**: Supports Windows, macOS, and Linux.
 
@@ -15,6 +16,7 @@ A NeuroGaming application suite that translates head motion into cursor movement
 -   **Emotiv Headset** (Insight, EPOC+, etc.)
 -   **Cortex App** installed and running (for real device connection).
 -   **Emotiv Credentials** (Client ID and Client Secret).
+-   *(Optional)* A working Display/Window Server for the PyQt6 UI.
 
 ## 📦 Installation
 
@@ -34,11 +36,28 @@ venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-## 🎮 Usage
+## 🎮 Usage & Configuration
 
-### 1. Mouse Transmitter (WebSocket Server)
+### 1. The Configuration UI (Recommended)
 
-This is the core component that connects to the headset and streams the calculated cursor position.
+The easiest way to configure and run the application is through the new desktop Dashboard.
+
+```bash
+python ui.py
+```
+
+From the UI, you can:
+1. Enter your **Cortex Client ID** and **Client Secret**.
+2. Toggle **Simulation Mode** (test without a headset) or **OS Mouse Movement** (move the real cursor).
+3. Adjust **Motion** sliders (Sensitivity, Deadzone, Smoothing).
+4. Map **Mental Commands** (Push, Pull, Drop, Lift) to specific Granular Actions (`LeftPress`, `LeftRelease`, `RightPress`, `RightRelease`, `LeftAutoRelease`).
+5. **Start / Stop** the WebSocket Transmitter securely in the background.
+
+*(All settings are automatically saved to `config.json` locally).*
+
+### 2. Mouse Transmitter (WebSocket Server - Command Line)
+
+If you prefer to bypass the UI, you can run the core component directly. It will automatically load your saved `config.json`.
 
 **Run with Real Headset (Default):**
 Ensure your Cortex App is running and headset is connected.
@@ -52,37 +71,23 @@ Test the system without a headset (generates simulated movement patterns).
 python mouse_transmitter.py --simulate
 ```
 
-### 2. Web Visualizer (Client)
+### 3. Web Visualizer (Client)
 
 A real-time visualizer that displays the cursor movement in your browser.
 
-1.  Start the **Mouse Transmitter** first.
+1.  Start the **Mouse Transmitter** (via the UI or command line).
 2.  Open the `web_visualizer/index.html` file in your web browser.
     *   **macOS**: `open web_visualizer/index.html`
     *   **Windows**: Double-click the file or `start web_visualizer/index.html`
 
 The blue circle will verify the connection and begin moving based on your head tracking data.
 
-## ⚙️ Configuration
-
-To use a real headset, you must configure your Emotiv credentials.
-
-Open `mouse_controller.py` and update the **USER CONFIGURATION** section:
-
-```python
-# mouse_controller.py
-
-USER_CLIENT_ID = "YOUR_CLIENT_ID"
-USER_CLIENT_SECRET = "YOUR_CLIENT_SECRET"
-USER_ALLOW_MOUSE = True
-```
-
-Alternatively, you can pass these as command-line arguments.
-
 ## 📁 Project Structure
 
--   `mouse_transmitter.py`: **(New)** WebSocket server that streams head-tracking coordinates.
--   `web_visualizer/`: **(New)** Web client for visualization.
+-   `ui.py`: **(New)** PyQt6 Dashboard to configure credentials, motion, mappings, and launch the server.
+-   `config_manager.py`: **(New)** Handles loading/saving settings to `config.json`.
+-   `mouse_transmitter.py`: WebSocket server that streams head-tracking coordinates.
+-   `web_visualizer/`: Web client for visualization.
     -   `index.html`: Entry point.
     -   `script.js`: WebSocket logic.
     -   `style.css`: Visual styling.
